@@ -1,0 +1,14 @@
+project_id = "meta-catalog"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+# Keep the platform-managed PostgreSQL major version unless the project explicitly pins one.
+port = 54322
+
+[db.seed]
+enabled = false

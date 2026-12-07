@@ -1,0 +1,66 @@
+name: Meta Catalog CI
+
+on:
+  push:
+    branches:
+      - main
+      - "implementation/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meta-catalog-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-audit:
+    name: Repository and RLS validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Static repository audit
+        run: python scripts/audit_meta_repository.py
+
+      - name: Set up Supabase CLI v3
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.4.0
+
+      - name: Generate timestamped migration with Supabase CLI
+        run: bash scripts/create_meta_migration.sh
+
+      - name: Start local Supabase stack
+        run: supabase start
+
+      - name: Lint local database
+        run: supabase db lint --fail-on error
+
+      - name: Run pgTAP database tests
+        run: supabase test db
+
+      - name: Upload generated migration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meta-catalog-v1-migration
+          path: supabase/migrations/*_meta_catalog_core.sql
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup

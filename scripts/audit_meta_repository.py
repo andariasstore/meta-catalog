@@ -27,18 +27,18 @@ if SCHEMA.is_file():
     lowered = sql.lower()
 
     for table in EXPECTED_TABLES:
-        if not re.search(rf"create\\s+table\\s+if\\s+not\\s+exists\\s+public\\.{table}\\b", lowered):
+        if f"create table if not exists public.{table}" not in lowered:
             errors.append(f"Missing table definition: public.{table}")
-        if not re.search(rf"alter\\s+table\\s+public\\.{table}\\s+enable\\s+row\\s+level\\s+security", lowered):
+        if f"alter table public.{table} enable row level security" not in lowered:
             errors.append(f"RLS is not enabled: public.{table}")
-        if not re.search(rf"create\\s+policy\\s+{table}_admin_select\\b", lowered):
+        if f"create policy {table}_admin_select" not in lowered:
             errors.append(f"Missing admin SELECT policy: public.{table}")
 
     if "raw_user_meta_data" in lowered or "user_metadata" in lowered:
         errors.append("Unsafe user-editable metadata is referenced for authorization.")
     if "meta_webhook_events" in lowered:
         errors.append("Webhook event table is out of V1.0 scope.")
-    if re.search(r"create\\s+policy[\\s\\S]{0,180}\\bfor\\s+(insert|update|delete|all)\\b", lowered):
+    if re.search(r"create\s+policy[\s\S]{0,180}\bfor\s+(insert|update|delete|all)\b", lowered):
         errors.append("Client write policy detected; V1.0 requires server-mediated writes only.")
 
 if RLS_TESTS.is_file():
@@ -73,7 +73,7 @@ for path in ROOT.rglob("*"):
         content = path.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
         continue
-    if re.search(r"\\bEA[A-Za-z0-9]{30,}\\b", content):
+    if re.search(r"\bEA[A-Za-z0-9]{30,}\b", content):
         errors.append(f"Possible Meta access token found in {path.relative_to(ROOT)}.")
 
 if errors:
